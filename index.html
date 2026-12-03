@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>4D Results</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#d60000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="4D Results">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin:0; padding:0; background:#fff; color:#333; font-family: Arial, Helvetica, sans-serif; }
+#app { padding: 4px 0 20px; }
+.panel { border:1px solid #ccc; margin:6px; overflow:hidden; }
+
+/* ---- header bar (exact colors from source) ---- */
+.head {
+  height:56px; display:flex; align-items:center; justify-content:space-between;
+  padding:3px 8px; background-repeat:no-repeat; background-position:right top;
+  background-size:auto 100%;
+}
+.head .hleft { line-height:1.15; min-width:0; }
+.head .t1 { font-size:21px; font-weight:900; text-transform:uppercase; letter-spacing:.2px; display:block; }
+.head .t2 { font-size:14px; font-weight:bold; display:inline-block; }
+.head .t3 { font-size:11px; opacity:.65; font-weight:bold; margin-left:6px; display:inline-block; }
+.p1 .head { background-color:#ffff00; color:#000; background-image:url('assets/bar1.png'); }
+.p3 .head { background-color:#2a1f55; color:#fff; background-image:url('assets/bar3.png'); }
+.p2 .head { background-color:#ff0000; color:#fff; background-image:url('assets/bar2.png'); }
+
+/* ---- top 3 prize rows ---- */
+.prize { width:100%; border-collapse:collapse; table-layout:fixed; }
+.prize td { vertical-align:middle; border:0; }
+.prize .lbl { width:33%; color:#fff; font-size:13px; font-weight:bold; height:46px; padding:0 8px; text-align:left; white-space:nowrap; }
+.prize .val { font-weight:900; color:#333; text-align:left; padding-left:10px; line-height:1; }
+.prize .r1 { font-size:36px; }
+.prize .r2 { font-size:30px; padding-left:14px; }
+.prize .r3 { font-size:27px; padding-left:18px; }
+.prize .zd { width:34%; text-align:center; vertical-align:middle; }
+.prize .zd b { color:#ff0000; font-size:11px; display:block; }
+.prize .zd img { width:78px; height:66px; object-fit:contain; display:block; margin:0 auto; }
+.p1 .lbl { background:#1f1f11; }
+.p3 .lbl { background:#201e3a; }
+.p2 .lbl { background:#492727; }
+
+/* ---- section bar (Special / Consolation / Jackpot) ---- */
+.secbar { background:#444; color:#fff; font-size:13px; font-weight:bold; text-align:center; padding:4px 0; }
+
+/* ---- number grid ---- */
+.grid { width:100%; border-collapse:collapse; table-layout:fixed; }
+.grid td { border:1px solid #ccc; text-align:center; font-size:19px; font-weight:bold; height:36px; padding:0; color:#333; }
+.grid td.dash { color:rgba(128,128,128,.5); font-weight:normal; }
+
+/* ---- jackpot ---- */
+.jp { width:100%; border-collapse:collapse; table-layout:fixed; }
+.jp td { border:1px solid #ccc; text-align:center; font-size:14px; font-weight:bold; padding:4px 0; }
+.jp .jph { background:#444; color:#fff; font-size:12px; padding:4px 0; }
+.jp .amount { font-weight:normal; font-size:14px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const DATA_URL = 'https://ajax01.4d88.asia/ajax/G1.json';
+
+const GAMES = [
+  { key:'P1', name:'Magnum 4D',  cls:'p1', hasZodiac:false },
+  { key:'P3', name:'DaMaCai 4D', cls:'p3', hasZodiac:false },
+  { key:'P2', name:'Toto 4D',    cls:'p2', hasZodiac:true  }
+];
+
+function weekday(dd) {
+  // dd = DD-MM-YYYY
+  try {
+    const [d,m,y] = dd.split('-').map(Number);
+    const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    return days[new Date(y, m-1, d).getDay()];
+  } catch(e) { return ''; }
+}
+
+function cell(v) {
+  if (!v || /^[-+*]|[\.]{4}/.test(v)) return '<td class="dash">----</td>';
+  return '<td>' + v + '</td>';
+}
+
+function prizeRow(label, value, cls, extra) {
+  return '<tr><td class="lbl"><b>' + label + '</b></td><td class="val ' + cls + '">&nbsp;' + (value || '----') + '</td>' + (extra || '') + '</tr>';
+}
+
+function renderGrid(values, count) {
+  let html = '<table class="grid">';
+  for (let r=0; r<Math.ceil(count/5); r++) {
+    html += '<tr>';
+    for (let c=0; c<5; c++) {
+      const i = r*5+c;
+      html += i < count ? cell(values[i]) : '<td>&nbsp;</td>';
+    }
+    html += '</tr>';
+  }
+  return html + '</table>';
+}
+
+function renderGame(g, d) {
+  const obj = (d[g.key] && d[g.key]['4D']) || {};
+  const dd = obj.DD || (d[g.key] && d[g.key].DD) || '';
+  const dn = obj.DN || (d[g.key] && d[g.key].DN) || '';
+  const dateText = weekday(dd) + ' ' + dd;
+
+  let zodiacCell = '';
+  if (g.hasZodiac) {
+    let zd = (d.P2 && d.P2.ZD && d.P2.ZD.ZD1) || '';
+    if (zd === 'PIG') zd = 'BOAR';
+    const img = zd ? 'assets/zodiac/' + encodeURIComponent(zd) + '.png' : '';
+    zodiacCell = '<td class="zd" rowspan="3"><b>ZODIAC生肖</b>' + (img ? '<img src="' + img + '" alt="' + zd + '" onerror="this.style.display=\'none\'">' : '') + '</td>';
+  }
+
+  const sp = []; for (let i=1;i<=13;i++) sp.push(obj['S'+i]);
+  const co = []; for (let i=1;i<=10;i++) co.push(obj['C'+i]);
+
+  let h = '<div class="panel ' + g.cls + '">';
+  h += '<div class="head"><div class="hleft"><span class="t1">' + g.name + '</span><span class="t2">' + dateText + '</span><span class="t3"> No.' + dn + '</span></div></div>';
+  h += '<table class="prize">';
+  h += prizeRow('1st Prize', obj.P1, 'r1', zodiacCell);
+  h += prizeRow('2nd Prize', obj.P2, 'r2');
+  h += prizeRow('3rd Prize', obj.P3, 'r3');
+  h += '</table>';
+  h += '<div class="secbar">Special</div>' + renderGrid(sp, 13);
+  h += '<div class="secbar">Consolation</div>' + renderGrid(co, 10);
+  h += '<table class="jp"><tr><td class="jph">4D jackpot 1</td><td class="jph">4D jackpot 2</td></tr><tr><td class="amount">RM ' + (obj.JP1 || '-- -- --') + '</td><td class="amount">RM ' + (obj.JP2 || '-- -- --') + '</td></tr></table>';
+  h += '</div>';
+  return h;
+}
+
+function paint(data) {
+  document.getElementById('app').innerHTML = GAMES.map(g => renderGame(g, data)).join('');
+}
+
+async function load() {
+  try {
+    const res = await fetch(DATA_URL + '?_=' + Date.now(), { cache:'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    paint(await res.json());
+  } catch (e) {
+    if (!document.getElementById('app').innerHTML.trim()) {
+      document.getElementById('app').innerHTML = '<div style="padding:20px;text-align:center;font-size:16px">Unable to load results. Please check connection.</div>';
+    }
+  }
+}
+
+load();
+setInterval(load, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) load(); });
+window.addEventListener('online', load);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
